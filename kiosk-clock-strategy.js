@@ -9,6 +9,8 @@
  *     type: custom:kiosk-clock
  *     device: Bedroom Clock        # optional when you have one Kiosk Satellite device
  *
+ * Tapping the weather on Home opens a forecast view with a Back button.
+ *
  * Optional keys: area, light (entity id), fan (entity id, or false), media_player, weather, rooms (true/false),
  * floor_order (list of floor ids, top first), exclude_areas (list of area ids), path (dashboard url path).
  */
@@ -186,19 +188,47 @@ function clockMarkdown() {
   // The clock's webview ships an outdated timezone database, so the built-in clock card
   // (which reads the device's clock) shows the wrong local time. A markdown card renders
   // its template server-side, so now() is Home Assistant's local time, not the device's,
-  // and the server re-renders it at the start of every minute. <center> and <font> are the
-  // only tags the markdown card keeps, so they give a large, centred clock without card-mod.
+  // and the server re-renders it at the start of every minute.
+  // The markdown card drops style attributes, so the size comes from tags it keeps:
+  // <font size="7"> is the largest fixed size (48px) and each <big> adds 20% on top of it,
+  // so two of them give about 69px. That is the most that fits "12:59 PM" in half of
+  // the clock's 533px-wide (CSS) screen.
   return {
     type: "markdown",
     text_only: true,
-    content: `{% set t = now() %}<center><font size="7">{{ t.strftime('%-I:%M') }}</font><font size="3"> {{ t.strftime('%p') }}</font></center>`,
+    content:
+      `{% set t = now() %}<center><font size="7"><big><big>{{ t.strftime('%-I:%M') }}</big></big></font>` +
+      `<font size="5"> {{ t.strftime('%p') }}</font></center>`,
   };
 }
 
-function infoMarkdown(c, weather) {
+// Emoji, because the markdown card fixes <ha-icon> at 24px while an emoji grows with the text.
+const WEATHER_ICONS = {
+  "clear-night": "🌙",
+  cloudy: "☁️",
+  exceptional: "⚠️",
+  fog: "🌫️",
+  hail: "🌨️",
+  lightning: "🌩️",
+  "lightning-rainy": "⛈️",
+  partlycloudy: "⛅",
+  pouring: "🌧️",
+  rainy: "🌦️",
+  snowy: "❄️",
+  "snowy-rainy": "🌨️",
+  sunny: "☀️",
+  windy: "💨",
+  "windy-variant": "💨",
+};
+
+// The markdown card sanitises each block on its own, so a lone <center> block before the
+// headings and </center> after them still wrap them once the blocks are joined.
+const centred = (lines) => ["<center>", ...lines, "</center>"].join("\n\n");
+
+function infoMarkdown(c) {
   const ts = (id) => `as_datetime(states('${id}'))`;
   // Markdown headings are the only way to size text in a built-in card without card-mod.
-  // Sized for a 4" screen: weather biggest, date and alarm next.
+  // Sized for a 4" screen: date and alarm under the clock, weather in its own card below.
   const lines = [`## {{ now().strftime('%a, %b %-d') }}`];
   if (c.nextTimer) {
     lines.push(
@@ -214,12 +244,23 @@ function infoMarkdown(c, weather) {
         `{% elif a and a > now() %}### ⏰ {{ (a | as_local).strftime('%a %-I:%M %p') }}{% endif %}`
     );
   }
-  if (weather) {
-    lines.push(
-      `{% set w = states.${weather} %}{% if w %}# {{ w.attributes.temperature | round(0) | int }}° {{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}{% endif %}`
-    );
-  }
-  return { type: "markdown", text_only: true, content: lines.join("\n\n") };
+  return { type: "markdown", text_only: true, content: centred(lines) };
+}
+
+/** Current weather with its icon. Tapping it opens the forecast view (markdown tap_action: HA 2026.4+). */
+function weatherMarkdown(base, weather) {
+  const icons = JSON.stringify(WEATHER_ICONS);
+  return {
+    type: "markdown",
+    text_only: true,
+    content: centred([
+      `{% set w = states.${weather} %}{% if w %}{% set icons = ${icons} %}` +
+        `# {{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}° ` +
+        `{{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}{% endif %}`,
+    ]),
+    tap_action: { action: "navigate", navigation_path: `${base}/forecast` },
+    hold_action: { action: "more-info", entity: weather },
+  };
 }
 
 // Keeps a grid cell empty so the buttons after it stay in place.
@@ -292,7 +333,10 @@ function homeView(base, c, light, fan, player, weather, enabled) {
           {
             type: "horizontal-stack",
             cards: [
-              { type: "vertical-stack", cards: [clockMarkdown(), infoMarkdown(c, weather)] },
+              {
+                type: "vertical-stack",
+                cards: [clockMarkdown(), infoMarkdown(c), ...(weather ? [weatherMarkdown(base, weather)] : [])],
+              },
               { type: "vertical-stack", cards: right },
             ],
           },
@@ -300,6 +344,38 @@ function homeView(base, c, light, fan, player, weather, enabled) {
       },
     ],
   };
+}
+
+// weather entity supported_features: 1 daily, 2 hourly, 4 twice daily.
+function forecastTypes(hass, weather) {
+  const f = ((hass.states[weather] || {}).attributes || {}).supported_features || 0;
+  const types = [];
+  if (f & 1) types.push("daily");
+  else if (f & 4) types.push("twice_daily");
+  if (f & 2) types.push("hourly");
+  return types.length ? types : ["daily"];
+}
+
+/** Opened by tapping the weather on Home. Not in the nav row; its Back button returns Home. */
+function forecastView(base, weather, hass) {
+  const back = {
+    type: "button",
+    name: "Back",
+    icon: "mdi:arrow-left",
+    show_name: true,
+    show_icon: true,
+    icon_height: "22px",
+    tap_action: { action: "navigate", navigation_path: `${base}/home` },
+  };
+  const [first, second] = forecastTypes(hass, weather);
+  const cards = [
+    back,
+    { type: "weather-forecast", entity: weather, show_current: true, show_forecast: true, forecast_type: first, forecast_slots: 5 },
+  ];
+  if (second) {
+    cards.push({ type: "weather-forecast", entity: weather, show_current: false, show_forecast: true, forecast_type: second, forecast_slots: 5 });
+  }
+  return { title: "Forecast", path: "forecast", icon: "mdi:weather-partly-cloudy", type: "panel", subview: true, cards: [{ type: "vertical-stack", cards }] };
 }
 
 function roomsView(base, groups, enabled) {
@@ -396,6 +472,7 @@ export function buildDashboard(config, hass) {
   if (enabled.includes("rooms")) views.push(roomsView(base, groups, enabled));
   if (enabled.includes("media")) views.push(mediaView(base, c, player, enabled));
   if (enabled.includes("screen")) views.push(screenView(base, c, enabled));
+  if (weather) views.push(forecastView(base, weather, hass));
   if (config.theme) views.forEach((v) => (v.theme = config.theme));
   return { views };
 }

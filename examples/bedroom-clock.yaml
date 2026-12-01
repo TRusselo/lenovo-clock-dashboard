@@ -57,28 +57,33 @@ views:
         cards:
         - type: markdown
           text_only: true
-          content: "{% set t = now() %}<center><font size=\"7\">{{ t.strftime('%-I:%M') }}</font><font size=\"3\"> {{ t.strftime('%p') }}</font></center>"
+          content: "{% set t = now() %}<center><font size=\"7\"><big><big>{{ t.strftime('%-I:%M') }}</big></big></font><font size=\"5\"> {{ t.strftime('%p') }}</font></center>"
         - type: markdown
           text_only: true
-          content: '## {{ now().strftime(''%a, %b %-d'') }}
+          content: |-
+            <center>
 
+            ## {{ now().strftime('%a, %b %-d') }}
 
-            {% set t = as_datetime(states(''sensor.bedroom_clock_vs_next_timer''))
-            %}{% if t and t > now() %}### ⏳ Timer ends {{ (t | as_local).strftime(''%-I:%M
-            %p'') }}{% endif %}
+            {% set t = as_datetime(states('sensor.bedroom_clock_vs_next_timer')) %}{% if t and t > now() %}### ⏳ Timer ends {{ (t | as_local).strftime('%-I:%M %p') }}{% endif %}
 
+            {% set z = as_datetime(states('sensor.bedroom_clock_alarm_snoozed_until')) %}{% set a = as_datetime(states('sensor.bedroom_clock_next_alarm')) %}{% if z and z > now() %}### 💤 Snoozed until {{ (z | as_local).strftime('%-I:%M %p') }}{% elif a and a > now() %}### ⏰ {{ (a | as_local).strftime('%a %-I:%M %p') }}{% endif %}
 
-            {% set z = as_datetime(states(''sensor.bedroom_clock_alarm_snoozed_until''))
-            %}{% set a = as_datetime(states(''sensor.bedroom_clock_next_alarm''))
-            %}{% if z and z > now() %}### 💤 Snoozed until {{ (z | as_local).strftime(''%-I:%M
-            %p'') }}{% elif a and a > now() %}### ⏰ {{ (a | as_local).strftime(''%a
-            %-I:%M %p'') }}{% endif %}
+            </center>
+        - type: markdown
+          text_only: true
+          content: |-
+            <center>
 
+            {% set w = states.weather.home %}{% if w %}{% set icons = {"clear-night":"🌙","cloudy":"☁️","exceptional":"⚠️","fog":"🌫️","hail":"🌨️","lightning":"🌩️","lightning-rainy":"⛈️","partlycloudy":"⛅","pouring":"🌧️","rainy":"🌦️","snowy":"❄️","snowy-rainy":"🌨️","sunny":"☀️","windy":"💨","windy-variant":"💨"} %}# {{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}° {{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}{% endif %}
 
-            {% set w = states.weather.home %}{% if w %}# {{ w.attributes.temperature
-            | round(0) | int }}° {{ w.state | replace(''partlycloudy'',''partly cloudy'')
-            | replace(''clear-night'',''clear'') | replace(''-'','' '') }}{% endif
-            %}'
+            </center>
+          tap_action:
+            action: navigate
+            navigation_path: /bedroom-clock/forecast
+          hold_action:
+            action: more-info
+            entity: weather.home
       - type: vertical-stack
         cards:
         - type: grid
@@ -453,3 +458,32 @@ views:
           perform_action: button.press
           target:
             entity_id: button.bedroom_clock_reload_page
+- title: Forecast
+  path: forecast
+  icon: mdi:weather-partly-cloudy
+  type: panel
+  subview: true
+  cards:
+  - type: vertical-stack
+    cards:
+    - type: button
+      name: Back
+      icon: mdi:arrow-left
+      show_name: true
+      show_icon: true
+      icon_height: 22px
+      tap_action:
+        action: navigate
+        navigation_path: /bedroom-clock/home
+    - type: weather-forecast
+      entity: weather.home
+      show_current: true
+      show_forecast: true
+      forecast_type: daily
+      forecast_slots: 5
+    - type: weather-forecast
+      entity: weather.home
+      show_current: false
+      show_forecast: true
+      forecast_type: hourly
+      forecast_slots: 5
