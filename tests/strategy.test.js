@@ -193,7 +193,7 @@ test("home date and alarm are centred headings", () => {
   const d = buildDashboard({ path: "c", weather: "weather.home" }, fakeHass());
   const lines = leftColumn(d)[1].content.split("\n\n");
   assert.equal(lines[0], "<center>");
-  assert.match(lines[1], /^# /);
+  assert.match(lines[1], /^## /);
   assert.equal(lines.at(-1), "</center>");
   assert.ok(!leftColumn(d)[1].content.includes("states.weather"));
 });
@@ -203,27 +203,26 @@ test("home weather is centred, has an icon and opens the forecast", () => {
   const w = leftColumn(d)[2];
   assert.equal(w.type, "markdown");
   assert.match(w.content, /^<center>\n\n\{% set w = states\.weather\.home %\}/);
-  assert.match(w.content, /\{% if w %\}\{% set icons = .*%\}# <big>\{\{ icons\[w\.state\]/);
+  assert.match(w.content, /\{% if w %\}\{% set icons = .*%\}# \{\{ icons\[w\.state\]/);
   assert.ok(w.content.includes('"partlycloudy":"⛅"'));
   assert.deepEqual(w.tap_action, { action: "navigate", navigation_path: "/c/forecast" });
 });
 
-test("forecast view: Back returns Home, hidden from the nav row", () => {
+test("forecast view: tapping a forecast returns Home, hidden from the nav row", () => {
   const h = fakeHass();
   h.states["weather.home"].attributes = { supported_features: 3 };
   const d = buildDashboard({ path: "c" }, h);
   const f = d.views.find((v) => v.path === "forecast");
   assert.equal(f.subview, true);
-  const [back, daily, hourly] = f.cards[0].cards;
-  assert.equal(back.type, "heading");
-  assert.equal(back.heading, "Back");
-  assert.deepEqual(back.tap_action, { action: "navigate", navigation_path: "/c/home" });
-  assert.deepEqual(daily.tap_action, back.tap_action);
-  assert.deepEqual(hourly.tap_action, back.tap_action);
+  const [daily, hourly] = f.cards[0].cards;
+  assert.equal(f.cards[0].cards.length, 2);
   assert.equal(daily.type, "weather-forecast");
   assert.equal(daily.forecast_type, "daily");
   assert.equal(hourly.forecast_type, "hourly");
   assert.equal(hourly.show_current, false);
+  const home = { action: "navigate", navigation_path: "/c/home" };
+  assert.deepEqual(daily.tap_action, home);
+  assert.deepEqual(hourly.tap_action, home);
   const nav = d.views[0].cards[0].cards[0].cards;
   assert.ok(!nav.some((b) => (b.tap_action.navigation_path || "").endsWith("/forecast")));
 });
@@ -232,8 +231,8 @@ test("forecast view shows only the forecasts the weather entity supports", () =>
   const h = fakeHass();
   h.states["weather.home"].attributes = { supported_features: 1 };
   const f = buildDashboard({ path: "c" }, h).views.find((v) => v.path === "forecast");
-  assert.equal(f.cards[0].cards.length, 2);
-  assert.equal(f.cards[0].cards[1].forecast_type, "daily");
+  assert.equal(f.cards[0].cards.length, 1);
+  assert.equal(f.cards[0].cards[0].forecast_type, "daily");
 });
 
 test("no weather entity: no weather card and no forecast view", () => {
@@ -251,7 +250,7 @@ test("home clock is Home Assistant's time, not the device's", () => {
   assert.equal(clock.type, "markdown");
   assert.ok(clock.content.includes("now()"));
   assert.ok(clock.content.includes("<center>"));
-  assert.ok(clock.content.includes('font size="7"><big><big><big>'));
+  assert.ok(clock.content.includes('font size="7"><big><big>'));
   assert.ok(!clock.content.includes("%S"));
   assert.ok(!JSON.stringify(d.views[0]).includes('"type":"clock"'));
 });

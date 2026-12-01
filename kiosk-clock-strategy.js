@@ -9,7 +9,7 @@
  *     type: custom:kiosk-clock
  *     device: Bedroom Clock        # optional when you have one Kiosk Satellite device
  *
- * Tapping the weather on Home opens a forecast view with a Back button.
+ * Tapping the weather on Home opens a forecast view; tapping a forecast there returns Home.
  *
  * Optional keys: area, light (entity id), fan (entity id, or false), media_player, weather, rooms (true/false),
  * floor_order (list of floor ids, top first), exclude_areas (list of area ids), path (dashboard url path).
@@ -191,14 +191,13 @@ function clockMarkdown() {
   // and the server re-renders it at the start of every minute.
   // The markdown card drops style attributes, so the size comes from tags it keeps:
   // <font size="7"> is the largest fixed size (48px) and each <big> adds 20% on top of it,
-  // so three of them give about 83px. With a small AM/PM that is the most that fits
-  // "12:59 PM" in half of the clock's 533px-wide (CSS) screen.
+  // so two of them give about 69px, which leaves room below for the date, alarm and weather.
   return {
     type: "markdown",
     text_only: true,
     content:
-      `{% set t = now() %}<center><font size="7"><big><big><big>{{ t.strftime('%-I:%M') }}</big></big></big></font>` +
-      `<font size="4"> {{ t.strftime('%p') }}</font></center>`,
+      `{% set t = now() %}<center><font size="7"><big><big>{{ t.strftime('%-I:%M') }}</big></big></font>` +
+      `<font size="5"> {{ t.strftime('%p') }}</font></center>`,
   };
 }
 
@@ -229,7 +228,7 @@ function infoMarkdown(c) {
   const ts = (id) => `as_datetime(states('${id}'))`;
   // Markdown headings are the only way to size text in a built-in card without card-mod.
   // Sized for a 4" screen: date and alarm under the clock, weather in its own card below.
-  const lines = [`# {{ now().strftime('%a, %b %-d') }}`];
+  const lines = [`## {{ now().strftime('%a, %b %-d') }}`];
   if (c.nextTimer) {
     lines.push(
       `{% set t = ${ts(c.nextTimer)} %}{% if t and t > now() %}### ⏳ Timer ends {{ (t | as_local).strftime('%-I:%M %p') }}{% endif %}`
@@ -255,8 +254,8 @@ function weatherMarkdown(base, weather) {
     text_only: true,
     content: centred([
       `{% set w = states.${weather} %}{% if w %}{% set icons = ${icons} %}` +
-        `# <big>{{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}°</big>` +
-        `<font size="4"> {{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}</font>{% endif %}`,
+        `# {{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}° ` +
+        `{{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}{% endif %}`,
     ]),
     tap_action: { action: "navigate", navigation_path: `${base}/forecast` },
     hold_action: { action: "more-info", entity: weather },
@@ -356,12 +355,11 @@ function forecastTypes(hass, weather) {
   return types.length ? types : ["daily"];
 }
 
-/** Opened by tapping the weather on Home. Not in the nav row; Back, or a tap on a forecast, returns Home. */
+/** Opened by tapping the weather on Home. Not in the nav row; tapping a forecast returns Home. */
 function forecastView(base, weather, hass) {
   const home = { action: "navigate", navigation_path: `${base}/home` };
-  // A heading card: a slim Back row instead of a full-height button.
-  const back = { type: "heading", heading: "Back", icon: "mdi:arrow-left", heading_style: "title", tap_action: home };
-  // Tapping a forecast goes back too; its default (more-info) repeats what the card already shows.
+  // No Back row: it pushed the hourly forecast below the screen. Tapping a forecast goes back
+  // instead of its default (more-info), which repeats what the card already shows.
   const forecast = (type, current) => ({
     type: "weather-forecast",
     entity: weather,
@@ -372,7 +370,7 @@ function forecastView(base, weather, hass) {
     tap_action: home,
   });
   const [first, second] = forecastTypes(hass, weather);
-  const cards = [back, forecast(first, true)];
+  const cards = [forecast(first, true)];
   if (second) cards.push(forecast(second, false));
   return { title: "Forecast", path: "forecast", icon: "mdi:weather-partly-cloudy", type: "panel", subview: true, cards: [{ type: "vertical-stack", cards }] };
 }

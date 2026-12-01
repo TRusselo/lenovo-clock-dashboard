@@ -24,9 +24,9 @@ Four views, each with a navigation row sized for a roughly 533x320 CSS-pixel scr
 - **Media**: the clock's Music Assistant player, a volume slider and "Open Music Assistant".
 - **Screen**: brightness, Auto brightness, Keep screen on, Screensaver now and Reload page.
 
-Tapping the weather on Home opens a **Forecast** view: a Back row, the current weather with
-the daily forecast and, when the weather entity has one, the hourly forecast. Tap Back or either
-forecast to return Home. It is not in the navigation row. Opening it from the weather needs Home Assistant 2026.4 or later.
+Tapping the weather on Home opens a **Forecast** view: the current weather with the daily
+forecast and, when the weather entity has one, the hourly forecast. Tap either forecast to
+return Home. It is not in the navigation row. Opening it from the weather needs Home Assistant 2026.4 or later.
 
 A view is left out when there is nothing to show in it, for example Media when no player is found.
 
