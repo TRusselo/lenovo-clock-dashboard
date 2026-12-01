@@ -57,13 +57,13 @@ views:
         cards:
         - type: markdown
           text_only: true
-          content: "{% set t = now() %}<center><font size=\"7\"><big><big>{{ t.strftime('%-I:%M') }}</big></big></font><font size=\"5\"> {{ t.strftime('%p') }}</font></center>"
+          content: "{% set t = now() %}<center><font size=\"7\"><big><big><big>{{ t.strftime('%-I:%M') }}</big></big></big></font><font size=\"4\"> {{ t.strftime('%p') }}</font></center>"
         - type: markdown
           text_only: true
           content: |-
             <center>
 
-            ## {{ now().strftime('%a, %b %-d') }}
+            # {{ now().strftime('%a, %b %-d') }}
 
             {% set t = as_datetime(states('sensor.bedroom_clock_vs_next_timer')) %}{% if t and t > now() %}### ⏳ Timer ends {{ (t | as_local).strftime('%-I:%M %p') }}{% endif %}
 
@@ -75,7 +75,7 @@ views:
           content: |-
             <center>
 
-            {% set w = states.weather.home %}{% if w %}{% set icons = {"clear-night":"🌙","cloudy":"☁️","exceptional":"⚠️","fog":"🌫️","hail":"🌨️","lightning":"🌩️","lightning-rainy":"⛈️","partlycloudy":"⛅","pouring":"🌧️","rainy":"🌦️","snowy":"❄️","snowy-rainy":"🌨️","sunny":"☀️","windy":"💨","windy-variant":"💨"} %}# {{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}° {{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}{% endif %}
+            {% set w = states.weather.home %}{% if w %}{% set icons = {"clear-night":"🌙","cloudy":"☁️","exceptional":"⚠️","fog":"🌫️","hail":"🌨️","lightning":"🌩️","lightning-rainy":"⛈️","partlycloudy":"⛅","pouring":"🌧️","rainy":"🌦️","snowy":"❄️","snowy-rainy":"🌨️","sunny":"☀️","windy":"💨","windy-variant":"💨"} %}# <big>{{ icons[w.state] if w.state in icons else '' }} {{ w.attributes.temperature | round(0) | int }}°</big><font size="4"> {{ w.state | replace('partlycloudy','partly cloudy') | replace('clear-night','clear') | replace('-',' ') }}</font>{% endif %}
 
             </center>
           tap_action:
@@ -466,12 +466,10 @@ views:
   cards:
   - type: vertical-stack
     cards:
-    - type: button
-      name: Back
+    - type: heading
+      heading: Back
       icon: mdi:arrow-left
-      show_name: true
-      show_icon: true
-      icon_height: 22px
+      heading_style: title
       tap_action:
         action: navigate
         navigation_path: /bedroom-clock/home
@@ -481,9 +479,15 @@ views:
       show_forecast: true
       forecast_type: daily
       forecast_slots: 5
+      tap_action:
+        action: navigate
+        navigation_path: /bedroom-clock/home
     - type: weather-forecast
       entity: weather.home
       show_current: false
       show_forecast: true
       forecast_type: hourly
       forecast_slots: 5
+      tap_action:
+        action: navigate
+        navigation_path: /bedroom-clock/home
