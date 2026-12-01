@@ -26,11 +26,12 @@ export function findClockDevice(config, hass) {
     // Music Assistant names its player device after the clock too, so prefer the Kiosk Satellite one.
     const named = devices.filter((d) => d.id === config.device || lower(deviceName(d)) === want);
     const hit = named.find((d) => lower(d.manufacturer) === KIOSK_MANUFACTURER) || named[0];
-    return hit ? { device: hit } : { error: `No device called "${config.device}".`, candidates: [] };
+    if (hit) return { device: hit };
   }
   const kiosks = devices.filter((d) => lower(d.manufacturer) === KIOSK_MANUFACTURER);
+  if (config.device) return { error: `No device called "${config.device}".`, candidates: kiosks.map(deviceName) };
   if (kiosks.length === 1) return { device: kiosks[0] };
-  if (kiosks.length === 0) return { error: "No Kiosk Satellite device found.", candidates: [] };
+  if (kiosks.length === 0) return { error: "No Kiosk Satellite device found.", candidates: [], missing: true };
   return { error: "More than one Kiosk Satellite device. Set `device:` to one of them.", candidates: kiosks.map(deviceName) };
 }
 
@@ -353,17 +354,20 @@ function screenView(base, c, enabled) {
 }
 
 function errorDashboard(found) {
-  const list = found.candidates && found.candidates.length ? "\n\nKiosk Satellite devices: " + found.candidates.join(", ") : "";
+  const names = found.candidates || [];
+  const list = names.length ? "\n\nKiosk Satellite devices: " + names.join(", ") : "";
+  // A Kiosk Satellite clock reaches Home Assistant as an ESPHome device; without it there is nothing to pick.
+  const missing = found.missing
+    ? "\n\nAdd the clock to Home Assistant first: **Settings > Devices & services > ESPHome**, or **Add integration > ESPHome** with the clock's IP address and port 6053. Or set `device:` to the clock's name as Home Assistant shows it."
+    : "";
+  const example = names[0] || "Bedroom Clock";
+  // The dashboard's pencil (Edit dashboard) shows the strategy's own config, without a `strategy:` line.
+  const how = `\n\nTo set it, select the pencil (**Edit dashboard**) at the top right and add a \`device:\` line:\n\n\`\`\`yaml\ntype: custom:kiosk-clock\ndevice: ${example}\n\`\`\``;
   return {
     views: [
       {
         title: "Kiosk Clock",
-        cards: [
-          {
-            type: "markdown",
-            content: `## Kiosk Clock\n\n${found.error}${list}\n\nSet it in the dashboard's raw config:\n\n\`\`\`yaml\nstrategy:\n  type: custom:kiosk-clock\n  device: Bedroom Clock\n\`\`\``,
-          },
-        ],
+        cards: [{ type: "markdown", content: `## Kiosk Clock\n\n${found.error}${list}${missing}${how}` }],
       },
     ],
   };

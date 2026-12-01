@@ -57,20 +57,39 @@ Copy `kiosk-clock-strategy.js` to `config/www/`, then add it under
 
 ## Set up the dashboard
 
-1. Go to **Settings > Dashboards > Add dashboard**. If **Kiosk Clock** is offered, pick it.
-   Otherwise create a new empty dashboard, open it, choose **⋮ > Edit dashboard > ⋮ > Raw
-   configuration editor** and replace everything with:
+1. Go to **Settings > Dashboards > Add dashboard** and pick **Kiosk Clock** under **Community
+   dashboards**. If it isn't offered, choose **New dashboard from scratch**, open it, choose
+   **⋮ > Edit dashboard > ⋮ > Raw configuration editor** and replace everything with:
 
    ```yaml
    strategy:
      type: custom:kiosk-clock
-     device: Bedroom Clock   # optional when you have one Kiosk Satellite device
    ```
 
-2. Point the clock's Kiosk Satellite app at the new dashboard, for example `/bedroom-clock`.
+2. If you have more than one Kiosk Satellite device, tell the dashboard which clock it is for. Open
+   the dashboard, select the pencil (**Edit dashboard**) at the top right, and add a `device:` line
+   with the clock's name as Home Assistant shows it. This editor shows the strategy's own settings,
+   so there is no `strategy:` line here:
+
+   ```yaml
+   type: custom:kiosk-clock
+   device: Lenovo Clock
+   ```
+
+   Every option below goes in the same place.
+
+3. Point the clock's Kiosk Satellite app at the new dashboard, for example `/bedroom-clock`, then
+   reload the page on the clock (**Screen > Reload page**, or restart Kiosk Satellite).
 
 If the strategy can't tell which clock you mean, the dashboard shows a short message with the
 names of the Kiosk Satellite devices it found.
+
+### "No Kiosk Satellite device found"
+
+The dashboard finds the clock through the ESPHome device that Kiosk Satellite adds to Home
+Assistant. If you see this message, the clock isn't in Home Assistant yet: open **Settings >
+Devices & services > ESPHome**, or **Add integration > ESPHome** with the clock's IP address and
+port 6053. Or set `device:` to the clock's name as Home Assistant shows it.
 
 ## Options
 
@@ -89,17 +108,16 @@ Everything except `type` is optional.
 | `path` | The dashboard's URL path, used by the navigation buttons. | The current dashboard's path |
 | `theme` | A theme name applied to every view. | Your default theme |
 
-Example:
+Example, as it looks under the pencil (in the raw configuration editor it sits under `strategy:`):
 
 ```yaml
-strategy:
-  type: custom:kiosk-clock
-  device: Bedroom Clock
-  lights:
-    - light.bedside_lamp
-    - light.bedroom_ceiling
-  floor_order: [upstairs, main_floor, basement]
-  exclude_areas: [garage]
+type: custom:kiosk-clock
+device: Bedroom Clock
+lights:
+  - light.bedside_lamp
+  - light.bedroom_ceiling
+floor_order: [upstairs, main_floor, basement]
+exclude_areas: [garage]
 ```
 
 ## Editing the cards yourself
