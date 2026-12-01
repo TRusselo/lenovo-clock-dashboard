@@ -208,22 +208,21 @@ test("home weather is centred, has an icon and opens the forecast", () => {
   assert.deepEqual(w.tap_action, { action: "navigate", navigation_path: "/c/forecast" });
 });
 
-test("forecast view: Back returns Home, hidden from the nav row", () => {
+test("forecast view: tapping a forecast returns Home, hidden from the nav row", () => {
   const h = fakeHass();
   h.states["weather.home"].attributes = { supported_features: 3 };
   const d = buildDashboard({ path: "c" }, h);
   const f = d.views.find((v) => v.path === "forecast");
   assert.equal(f.subview, true);
-  const [back, daily, hourly] = f.cards[0].cards;
-  assert.equal(back.type, "heading");
-  assert.equal(back.heading, "Back");
-  assert.deepEqual(back.tap_action, { action: "navigate", navigation_path: "/c/home" });
-  assert.deepEqual(daily.tap_action, back.tap_action);
-  assert.deepEqual(hourly.tap_action, back.tap_action);
+  const [daily, hourly] = f.cards[0].cards;
+  assert.equal(f.cards[0].cards.length, 2);
   assert.equal(daily.type, "weather-forecast");
   assert.equal(daily.forecast_type, "daily");
   assert.equal(hourly.forecast_type, "hourly");
   assert.equal(hourly.show_current, false);
+  const home = { action: "navigate", navigation_path: "/c/home" };
+  assert.deepEqual(daily.tap_action, home);
+  assert.deepEqual(hourly.tap_action, home);
   const nav = d.views[0].cards[0].cards[0].cards;
   assert.ok(!nav.some((b) => (b.tap_action.navigation_path || "").endsWith("/forecast")));
 });
@@ -232,8 +231,8 @@ test("forecast view shows only the forecasts the weather entity supports", () =>
   const h = fakeHass();
   h.states["weather.home"].attributes = { supported_features: 1 };
   const f = buildDashboard({ path: "c" }, h).views.find((v) => v.path === "forecast");
-  assert.equal(f.cards[0].cards.length, 2);
-  assert.equal(f.cards[0].cards[1].forecast_type, "daily");
+  assert.equal(f.cards[0].cards.length, 1);
+  assert.equal(f.cards[0].cards[0].forecast_type, "daily");
 });
 
 test("no weather entity: no weather card and no forecast view", () => {

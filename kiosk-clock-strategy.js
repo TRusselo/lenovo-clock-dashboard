@@ -9,7 +9,7 @@
  *     type: custom:kiosk-clock
  *     device: Bedroom Clock        # optional when you have one Kiosk Satellite device
  *
- * Tapping the weather on Home opens a forecast view with a Back button.
+ * Tapping the weather on Home opens a forecast view; tapping a forecast there returns Home.
  *
  * Optional keys: area, light (entity id), fan (entity id, or false), media_player, weather, rooms (true/false),
  * floor_order (list of floor ids, top first), exclude_areas (list of area ids), path (dashboard url path).
@@ -355,12 +355,11 @@ function forecastTypes(hass, weather) {
   return types.length ? types : ["daily"];
 }
 
-/** Opened by tapping the weather on Home. Not in the nav row; Back, or a tap on a forecast, returns Home. */
+/** Opened by tapping the weather on Home. Not in the nav row; tapping a forecast returns Home. */
 function forecastView(base, weather, hass) {
   const home = { action: "navigate", navigation_path: `${base}/home` };
-  // A heading card: a slim Back row instead of a full-height button.
-  const back = { type: "heading", heading: "Back", icon: "mdi:arrow-left", heading_style: "title", tap_action: home };
-  // Tapping a forecast goes back too; its default (more-info) repeats what the card already shows.
+  // No Back row: it pushed the hourly forecast below the screen. Tapping a forecast goes back
+  // instead of its default (more-info), which repeats what the card already shows.
   const forecast = (type, current) => ({
     type: "weather-forecast",
     entity: weather,
@@ -371,7 +370,7 @@ function forecastView(base, weather, hass) {
     tap_action: home,
   });
   const [first, second] = forecastTypes(hass, weather);
-  const cards = [back, forecast(first, true)];
+  const cards = [forecast(first, true)];
   if (second) cards.push(forecast(second, false));
   return { title: "Forecast", path: "forecast", icon: "mdi:weather-partly-cloudy", type: "panel", subview: true, cards: [{ type: "vertical-stack", cards }] };
 }
