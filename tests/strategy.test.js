@@ -205,3 +205,25 @@ test("home clock is Home Assistant's time, not the device's", () => {
   assert.ok(!clock.content.includes("%S"));
   assert.ok(!JSON.stringify(d.views[0]).includes('"type":"clock"'));
 });
+
+test("error card shows the pencil's config, with no strategy line", () => {
+  const h = fakeHass();
+  h.devices.clock2 = { id: "clock2", name: "Kitchen Clock", manufacturer: "kiosk_satellite" };
+  const content = buildDashboard({}, h).views[0].cards[0].content;
+  assert.match(content, /Edit dashboard/);
+  assert.match(content, /type: custom:kiosk-clock\ndevice: Bedroom Clock/);
+  assert.doesNotMatch(content, /strategy:/);
+});
+
+test("a wrong device name lists the clocks that were found", () => {
+  const content = buildDashboard({ device: "Nope" }, fakeHass()).views[0].cards[0].content;
+  assert.match(content, /Kiosk Satellite devices: Bedroom Clock/);
+});
+
+test("no clock at all points to ESPHome", () => {
+  const h = fakeHass();
+  delete h.devices.clock;
+  const content = buildDashboard({}, h).views[0].cards[0].content;
+  assert.match(content, /No Kiosk Satellite device found/);
+  assert.match(content, /ESPHome/);
+});
