@@ -193,7 +193,7 @@ test("home date and alarm are centred headings", () => {
   const d = buildDashboard({ path: "c", weather: "weather.home" }, fakeHass());
   const lines = leftColumn(d)[1].content.split("\n\n");
   assert.equal(lines[0], "<center>");
-  assert.match(lines[1], /^## /);
+  assert.match(lines[1], /^# /);
   assert.equal(lines.at(-1), "</center>");
   assert.ok(!leftColumn(d)[1].content.includes("states.weather"));
 });
@@ -203,7 +203,7 @@ test("home weather is centred, has an icon and opens the forecast", () => {
   const w = leftColumn(d)[2];
   assert.equal(w.type, "markdown");
   assert.match(w.content, /^<center>\n\n\{% set w = states\.weather\.home %\}/);
-  assert.match(w.content, /\{% if w %\}\{% set icons = .*%\}# \{\{ icons\[w\.state\]/);
+  assert.match(w.content, /\{% if w %\}\{% set icons = .*%\}# <big>\{\{ icons\[w\.state\]/);
   assert.ok(w.content.includes('"partlycloudy":"⛅"'));
   assert.deepEqual(w.tap_action, { action: "navigate", navigation_path: "/c/forecast" });
 });
@@ -215,8 +215,11 @@ test("forecast view: Back returns Home, hidden from the nav row", () => {
   const f = d.views.find((v) => v.path === "forecast");
   assert.equal(f.subview, true);
   const [back, daily, hourly] = f.cards[0].cards;
-  assert.equal(back.name, "Back");
+  assert.equal(back.type, "heading");
+  assert.equal(back.heading, "Back");
   assert.deepEqual(back.tap_action, { action: "navigate", navigation_path: "/c/home" });
+  assert.deepEqual(daily.tap_action, back.tap_action);
+  assert.deepEqual(hourly.tap_action, back.tap_action);
   assert.equal(daily.type, "weather-forecast");
   assert.equal(daily.forecast_type, "daily");
   assert.equal(hourly.forecast_type, "hourly");
@@ -248,7 +251,7 @@ test("home clock is Home Assistant's time, not the device's", () => {
   assert.equal(clock.type, "markdown");
   assert.ok(clock.content.includes("now()"));
   assert.ok(clock.content.includes("<center>"));
-  assert.ok(clock.content.includes('font size="7"><big><big>'));
+  assert.ok(clock.content.includes('font size="7"><big><big><big>'));
   assert.ok(!clock.content.includes("%S"));
   assert.ok(!JSON.stringify(d.views[0]).includes('"type":"clock"'));
 });
